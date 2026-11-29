@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-11-29T18:00:18+00:00",
+ "checked_at": "2026-11-29T18:10:16+00:00",
  "overall": "up",
  "services": {
   "site": {
@@ -7,7 +7,7 @@
    "url": "https://triotheo.com/",
    "state": "up",
    "ok_this_run": true,
-   "ms": 301,
+   "ms": 285,
    "note": ""
   },
   "api": {
@@ -23,7 +23,7 @@
    "url": "https://triotheo.com/learn/character_studies/character-job/manifest.json",
    "state": "up",
    "ok_this_run": true,
-   "ms": 243,
+   "ms": 239,
    "note": ""
   }
  },
