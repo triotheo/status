@@ -1,36 +1,36 @@
 {
- "checked_at": "2026-12-12T04:20:14+00:00",
- "overall": "down",
+ "checked_at": "2026-12-12T04:30:11+00:00",
+ "overall": "up",
  "services": {
   "site": {
    "name": "triotheo.com",
    "url": "https://triotheo.com/",
-   "state": "down",
-   "ok_this_run": false,
-   "ms": 20015,
-   "note": "no answer error: URLError"
+   "state": "up",
+   "ok_this_run": true,
+   "ms": 98,
+   "note": ""
   },
   "api": {
    "name": "API",
    "url": "https://triotheo.com/api/site/challenge",
-   "state": "down",
-   "ok_this_run": false,
-   "ms": 20021,
-   "note": "no answer error: URLError"
+   "state": "up",
+   "ok_this_run": true,
+   "ms": 109,
+   "note": ""
   },
   "lessons": {
    "name": "Learn lessons",
    "url": "https://triotheo.com/learn/character_studies/character-job/manifest.json",
-   "state": "down",
-   "ok_this_run": false,
-   "ms": 20021,
-   "note": "no answer error: URLError"
+   "state": "up",
+   "ok_this_run": true,
+   "ms": 75,
+   "note": ""
   }
  },
  "raw": {
-  "site": false,
-  "api": false,
-  "lessons": false
+  "site": true,
+  "api": true,
+  "lessons": true
  },
  "every_minutes": 10,
  "source": "GitHub Actions runners"
