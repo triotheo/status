@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-14T02:10:16+00:00",
+ "checked_at": "2026-12-14T02:20:10+00:00",
  "overall": "down",
  "services": {
   "site": {
@@ -7,7 +7,7 @@
    "url": "https://triotheo.com/",
    "state": "down",
    "ok_this_run": false,
-   "ms": 20021,
+   "ms": 20077,
    "note": "no answer error: URLError"
   },
   "api": {
@@ -15,7 +15,7 @@
    "url": "https://triotheo.com/api/site/challenge",
    "state": "down",
    "ok_this_run": false,
-   "ms": 20021,
+   "ms": 20079,
    "note": "no answer error: URLError"
   },
   "lessons": {
@@ -23,7 +23,7 @@
    "url": "https://triotheo.com/learn/character_studies/character-job/manifest.json",
    "state": "down",
    "ok_this_run": false,
-   "ms": 20021,
+   "ms": 20013,
    "note": "no answer error: URLError"
   }
  },
