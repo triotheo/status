@@ -129,21 +129,21 @@
   "service": "site",
   "name": "triotheo.com",
   "started": "2026-12-14T10:50:11+00:00",
-  "ended": null,
+  "ended": "2026-12-14T11:00:17+00:00",
   "note": "no answer error: URLError"
  },
  {
   "service": "api",
   "name": "API",
   "started": "2026-12-14T10:50:11+00:00",
-  "ended": null,
+  "ended": "2026-12-14T11:00:17+00:00",
   "note": "no answer error: URLError"
  },
  {
   "service": "lessons",
   "name": "Learn lessons",
   "started": "2026-12-14T10:50:11+00:00",
-  "ended": null,
+  "ended": "2026-12-14T11:00:17+00:00",
   "note": "no answer error: URLError"
  }
 ]
