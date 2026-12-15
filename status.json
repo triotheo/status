@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-15T00:00:15+00:00",
+ "checked_at": "2026-12-15T00:10:09+00:00",
  "overall": "up",
  "services": {
   "site": {
@@ -7,29 +7,29 @@
    "url": "https://triotheo.com/",
    "state": "up",
    "ok_this_run": true,
-   "ms": 208,
+   "ms": 212,
    "note": ""
   },
   "api": {
    "name": "API",
    "url": "https://triotheo.com/api/site/challenge",
    "state": "up",
-   "ok_this_run": true,
-   "ms": 188,
-   "note": ""
+   "ok_this_run": false,
+   "ms": 202,
+   "note": "502"
   },
   "lessons": {
    "name": "Learn lessons",
    "url": "https://triotheo.com/learn/character_studies/character-job/manifest.json",
    "state": "up",
    "ok_this_run": true,
-   "ms": 203,
+   "ms": 205,
    "note": ""
   }
  },
  "raw": {
   "site": true,
-  "api": true,
+  "api": false,
   "lessons": true
  },
  "every_minutes": 10,
