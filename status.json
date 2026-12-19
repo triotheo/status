@@ -1,5 +1,5 @@
 {
- "checked_at": "2026-12-19T06:40:19+00:00",
+ "checked_at": "2026-12-19T06:50:12+00:00",
  "overall": "up",
  "services": {
   "site": {
@@ -7,7 +7,7 @@
    "url": "https://triotheo.com/",
    "state": "up",
    "ok_this_run": true,
-   "ms": 180,
+   "ms": 149,
    "note": ""
   },
   "api": {
