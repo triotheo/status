@@ -13,7 +13,8 @@ happened to be running. This repository is the answer to that.
 - **`check.py`** runs every ten minutes on a GitHub Actions schedule (`.github/workflows/uptime.yml`)
   and probes three things: the site, the API's challenge route (JSON, not the landing's HTML), **one lesson manifest** (because the site
   can be up while the lessons readers are served are stale — the manifest must come back as JSON,
-  not the app's HTML fallback). Standard library only.
+  not the app's HTML fallback). Standard library only. A probe that gets no answer records why in its note
+  (`no answer error: gaierror: Name or service not known`); `python3 test_check.py` checks that.
 - It writes **`status.json`** (the latest verdict), **`history.json`** (one entry per check, kept 30
   days — the uptime tubes) and **`incidents.json`** (every down→up transition with its duration), and
   commits them. **`index.html`** reads those three files and draws the page.
@@ -23,7 +24,7 @@ happened to be running. This repository is the answer to that.
   recovery is reported at once.
 - **When a service changes state** the workflow posts to Google Chat (`notify.py`). A service going down
   goes to the TrioTheo Alerts space through the `CHAT_WEBHOOK_ALERTS` secret, opening with `` `[NEEDS YOU]` ``,
-  then `Learn lessons is down: no answer on two checks in a row`. A service coming back goes to the TrioTheo
+  then `Learn lessons is down: no answer error: TimeoutError: timed out on two checks in a row`. A service coming back goes to the TrioTheo
   Activity space through `CHAT_WEBHOOK_ACTIVITY`, with no tag: `Learn lessons is back after about 12 min`.
   Nothing is posted while nothing changes. If a post fails, or a secret is not set, the run only warns and
   prints the lines, and the check is still recorded.
