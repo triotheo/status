@@ -23,6 +23,7 @@ Two rules that keep it honest and quiet:
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -42,6 +43,33 @@ SERVICES = [
 ]
 PROBE_TRIES, PROBE_PAUSE, TIMEOUT = 3, 8, 20
 HISTORY_DAYS = 30
+NOTE_MAX = 80
+# URL-shaped: a scheme, www., a path, host.tld/ or host:port/, a query (not the slash in "TLS/SSL")
+URLISH = re.compile(r"""://|www\.|(?<![^\s'"(<\[=:])/(?=\S)|[\w-]\.[A-Za-z]+/|:\d+/|\?[^\s=]*=""")
+
+
+def reason(e: BaseException) -> str:
+    """`TypeName: message` for the public note (#2872: a bare `URLError` hid DNS, timeout and reset alike)."""
+    # urllib wraps what actually went wrong in URLError.reason
+    if isinstance(e, urllib.error.URLError) and isinstance(e.reason, BaseException):
+        e = e.reason
+    name = type(e).__name__
+    try:
+        if isinstance(e, urllib.error.URLError):
+            msg = str(e.reason)
+        else:
+            msg = str((isinstance(e, OSError) and e.strerror) or e)
+        msg = " ".join(msg.split())
+        # OpenSSL's fixed opening fills the whole note, so an expired and a wrong certificate would read alike
+        msg = re.sub(r"^\[SSL[^\]]*\] certificate verify failed: ", "", msg)
+        # the page is PUBLIC and some errors echo their input: from the URL's word on, nothing is kept
+        m = URLISH.search(msg)
+        if m:
+            msg = msg[:msg.rfind(" ", 0, m.start()) + 1] + "URL"
+    except Exception:  # noqa: BLE001 — a note must never crash the check
+        msg = ""
+    out = f"{name}: {msg}" if msg else name
+    return out if len(out) <= NOTE_MAX else out[:NOTE_MAX - 1].rstrip() + "…"
 
 
 def probe(url: str, want: dict) -> tuple[bool, int, str]:
@@ -58,7 +86,7 @@ def probe(url: str, want: dict) -> tuple[bool, int, str]:
         except urllib.error.HTTPError as e:
             status, ctype = e.code, ""
         except Exception as e:  # noqa: BLE001 — a timeout or a reset is a verdict, not a crash
-            status, ctype = 0, f"error: {type(e).__name__}"
+            status, ctype = 0, f"error: {reason(e)}"
         ms = int((time.monotonic() - t0) * 1000)
         ok = status == want["status"] and (want.get("ctype", "") in ctype)
         if ok:
