@@ -1,40 +1,82 @@
-"""Re-extract the status page's pen.js from scripts/owner_dashboard.py's pen (the documented path: 'Edit there, re-extract
-here'). usage: extract_pen.py <repo root> <pen.js to write>. Everything is cut VERBATIM out of the dashboard's script."""
+#!/usr/bin/env python3
+"""Cut pen.js out of Back Office's script (deploy/gcp/ops-app/static/app.js): the calm pen's block and the
+functions this page calls, their code verbatim. The source's comments stay behind: they are working notes,
+and this repo is public. usage: extract_pen.py <platform root> <pen.js to write>
+"""
 import re, sys
 from pathlib import Path
-src = (Path(sys.argv[1]) / "scripts/owner_dashboard.py").read_text()
 
-def between(start, end, incl_end=True):
-    i = src.index(start)
-    j = src.index(end, i) + (len(end) if incl_end else 0)
-    return src[i:j]
+APP_JS = "deploy/gcp/ops-app/static/app.js"
+HEADER = f"/* THE PEN: cut from {APP_JS} in the TrioTheo platform by extract_pen.py. Never edit by hand. */\n"
+# a string or a regex literal (kept, group 1) or a comment (dropped): a "//" inside either is not a comment
+TOKEN = re.compile(r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|(?:(?<=[(=:,!&|?;{}])|(?<=\breturn))[ \t]*/(?![/*])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[])+/)|/\*.*?\*/|//[^\n]*""", re.S)
 
-def fn(name):
-    """one top-level `function name(` … to its closing `}` at column 0"""
-    i = src.index("\nfunction " + name + "(") + 1
-    j = src.index("\n}\n", i) + 3
-    return src[i:j]
 
-def one_line(prefix):
-    i = src.index("\n" + prefix) + 1
-    return src[i:src.index("\n", i) + 1]
+class Missing(Exception):
+    """something the build cuts on is gone from the platform: it stops and says what"""
 
-parts = [
-    "/* THE PEN — ported verbatim from scripts/owner_dashboard.py (itself a port of the Learn app's\n"
-    "   drawnChrome / CoinChrome at the same seeds), the CALM pen of #1851 included. Edit there, re-extract here; never by hand. */\n",
-    one_line("var SVG_STYLE"),
-    one_line("function mulberry"),
-    between("/* ── THE CALM PEN", "/* ── end of the calm pen ── */") + "\n",
-    fn("jitterCircle"),
-    fn("wobblePath"),
-    fn("arcPts"),
-    # once() carries its own comment above it; take the function only
-    fn("once"),
-    # sketch() and tube() each sit under their own explanatory comment in the dashboard; the functions alone come across
-    fn("sketch"),
-    fn("tube"),
-]
-out = "\n".join(p.rstrip("\n") + "\n" for p in parts)
-assert "$" not in out
-Path(sys.argv[2]).write_text(out)
-print(len(out), "bytes;", ", ".join(re.findall(r"^function (\w+)", out, re.M)))
+
+def read(repo: Path, rel: str) -> bytes:
+    try:
+        return (Path(repo) / rel).read_bytes()
+    except OSError as e:
+        raise Missing(f"the file {rel}") from e
+
+
+def strip_comments(code: str) -> str:
+    def keep(m):
+        if m.group(0).startswith("/*!"):
+            raise Missing(f"a way to carry the licence notice now in the pen's code, {APP_JS}")
+        return m.group(1) or " "
+    out = TOKEN.sub(keep, code)
+    if "`" in out:   # TOKEN does not read template literals: stop, rather than write a broken pen.js
+        raise Missing(f"a way to read the template literal now in the pen's code, {APP_JS}")
+    return "".join(line + "\n" for line in (l.rstrip() for l in out.split("\n")) if line)
+
+
+def find(pattern: str, src: str, name: str, rel: str = APP_JS) -> re.Match:
+    m = re.search(pattern, src, re.M | re.S)
+    if not m:
+        raise Missing(f"{name} in {rel}")
+    return m
+
+
+def extract(repo: Path) -> str:
+    src = read(repo, APP_JS).decode("utf-8")
+
+    def line(start):
+        return find(rf"^{re.escape(start)}[^\n]*$", src, f"the line '{start}'").group(0)
+
+    def fn(name):
+        """one top-level function: its one line, or through its closing brace at column 0"""
+        first = line(f"function {name}(")
+        if first.endswith("}") and first.count("{") == first.count("}"):
+            return first
+        return find(rf"^function {name}\(.*?^\}}$", src, f"the end of function {name}").group(0)
+
+    start, end = "/* ── THE CALM PEN", "/* ── end of the calm pen ── */"
+    find(rf"^{re.escape(start)}", src, f"the marker '{start}'")
+    pen = find(rf"^{re.escape(start)}.*?{re.escape(end)}", src, f"the marker '{end}'").group(0)
+    parts = [fn("mulberry"), pen, fn("jitterCircle"),
+             # Back Office draws with DOM nodes, so its sketch and coinFace bring their helpers
+             line("var SVG_NS = "), fn("setAttrs"), fn("S"), fn("put"), fn("svgBox"), fn("mix"),
+             fn("once"), line("var INKS = "), fn("sketch"), fn("coinFace")]
+    return HEADER + "".join(strip_comments(p) for p in parts)
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        print("usage: extract_pen.py <platform root> <pen.js to write>", file=sys.stderr)
+        return 2
+    try:
+        out = extract(Path(sys.argv[1]))
+    except Missing as e:
+        print(f"extract_pen stopped, missing: {e}", file=sys.stderr)
+        return 1
+    Path(sys.argv[2]).write_text(out, encoding="utf-8")
+    print(len(out.encode()), "bytes;", ", ".join(re.findall(r"^function (\w+)", out, re.M)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

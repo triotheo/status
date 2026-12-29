@@ -1,63 +1,59 @@
 #!/usr/bin/env python3
-"""Generate index.html — the TrioTheo status page — from the design system's own pieces.
+"""Generate index.html, the TrioTheo status page, from the design system's own pieces.
 
 Self-contained on purpose: Trioscript (OFL), the doodle mark, the favicon and the pen ride inside the
-file as data URIs, and the colour tokens are read out of scripts/owner_dashboard.py so the two cannot
-drift. The page makes no request but for status.json, history.json and incidents.json beside it.
-Usage: python3 build_page.py <triotheo repo root>   → writes index.html here. Never edit index.html.
+file, and the colour tokens, the pen and the sun and moon are read out of Back Office's app.css and app.js
+in the platform repo, so the two cannot drift (check_look.py says when they have). The page makes no request
+but for status.json, history.json and incidents.json beside it.
+Usage: python3 build_page.py <triotheo platform root>   -> writes index.html here. Never edit index.html.
 """
 import base64, json, re, sys
 from pathlib import Path
 
+from extract_pen import APP_JS, Missing, find, read
+
 HERE = Path(__file__).resolve().parent
-REPO = Path(sys.argv[1]).resolve()
-DASH = (REPO / "scripts/owner_dashboard.py").read_text()
-FONTS = REPO / "webapp/learn-doodle/src/assets/fonts/trioscript"
-MARK = REPO / "docs/assets/brand-logo/triotheo-mark-doodle.svg"
-MARK_DARK = REPO / "docs/assets/brand-logo/triotheo-mark-doodle-reversed.svg"
-FAV_SVG = REPO / "webapp/landing/public/assets/brand/triotheo-favicon.svg"
-FAV_PNG = REPO / "webapp/landing/public/favicon-96.png"
+APP_CSS = "deploy/gcp/ops-app/static/app.css"
+FONT_DIR = "webapp/learn-doodle/src/assets/fonts/trioscript"
+FONTS = [(w, f"{FONT_DIR}/trioscript-{w}.woff2") for w in (400, 600, 800)]
+MARK = "docs/assets/brand-logo/triotheo-mark-doodle.svg"
+MARK_DARK = "docs/assets/brand-logo/triotheo-mark-doodle-reversed.svg"
+FAV_SVG = "webapp/landing/public/assets/brand/triotheo-favicon.svg"
+FAV_PNG = "webapp/landing/public/favicon-96.png"
+# every platform file a build reads
+SOURCES = [APP_JS, APP_CSS, MARK, MARK_DARK, FAV_SVG, FAV_PNG, *(path for _, path in FONTS)]
 
-def b64(p: Path) -> str: return base64.b64encode(p.read_bytes()).decode("ascii")
-def uri(p: Path, mime: str) -> str: return f"data:{mime};base64,{b64(p)}"
 
-# the tokens, verbatim from the dashboard (which copies theme.css): light block + DARK_TOKENS
-m = re.search(r"(:root \{\n  --brand-gold.*?color-scheme: light;\n\})", DASH, re.S); assert m, "light tokens"
-LIGHT = m.group(1)
-m = re.search(r'DARK_TOKENS = """\n(.*?)"""', DASH, re.S); assert m, "dark tokens"
-DARK = m.group(1).rstrip()
-faces = "\n".join(
-    f'@font-face {{ font-family: "Trioscript"; src: url("{uri(FONTS / f"trioscript-{w}.woff2", "font/woff2")}") format("woff2"); '
-    f'font-weight: {w}; font-style: normal; font-display: swap; }}' for w in (400, 600, 800))
-PEN = (HERE / "pen.js").read_text()
-# THE THEME COIN WEARS THE LANDING'S GLYPHS (owner note 2026-10-17): Landing.tsx SUN_D / MOON_D — seeds 5501 · 5502 ·
-# 5507 through the landing's own jitterCircle — copied exactly. Regenerate them from that source if the landing's change.
-# (#1987 round 4: the sun's disc closes smooth, midpoint to midpoint, as Learn's always has; it began "M 15.8 12.0 Q 15.8 12.0")
-SUN_D = "M 15.7 11.0 Q 15.8 12.0 15.5 12.9 Q 15.2 13.8 14.4 14.3 Q 13.6 14.8 12.8 15.3 Q 12.0 15.7 11.1 15.4 Q 10.2 15.1 9.3 14.6 Q 8.5 14.0 7.9 13.0 Q 7.3 12.0 8.0 11.1 Q 8.8 10.2 9.4 9.4 Q 10.0 8.6 11.0 8.2 Q 12.0 7.7 12.9 8.4 Q 13.7 9.0 14.7 9.5 Q 15.6 9.9 15.7 11.0 Z M 17.9 12.6 L 21.2 12.7 M 16.7 17.8 L 17.8 19.5 M 12.6 18.9 L 12.6 20.2 M 7.3 15.8 L 4.7 17.2 M 4.9 11.3 L 2.1 11.5 M 8.0 6.7 L 7.5 5.8 M 13.2 6.2 L 14.5 3.9 M 16.4 7.8 L 18.8 6.4"
-MOON_D = "M 15.5 18.9 Q 15.5 18.9 14.4 19.1 Q 13.3 19.3 12.1 19.1 Q 10.9 18.9 9.3 19.0 Q 7.6 19.0 6.6 18.3 Q 5.5 17.5 5.3 16.4 Q 5.0 15.3 4.5 13.7 Q 4.1 12.1 4.5 10.6 Q 4.9 9.2 5.3 7.8 Q 5.7 6.5 7.2 5.8 Q 8.6 5.0 9.5 4.5 Q 10.5 4.0 11.8 4.1 Q 13.1 4.2 14.4 4.7 Q 15.7 5.3 16.5 5.4 Q 17.4 5.6 16.1 5.0 Q 14.9 4.5 13.7 4.3 Q 12.5 4.1 11.5 5.1 Q 10.6 6.1 9.9 6.6 Q 9.2 7.0 9.3 8.8 Q 9.4 10.5 9.6 11.2 Q 9.8 12.0 10.0 12.8 Q 10.2 13.6 11.3 14.6 Q 12.4 15.7 14.2 15.3 Q 15.9 15.0 16.5 14.7 Z"
-# The coin centres its glyph's box, so each is drawn at its own ink's offset, on the drawn disc's centre (#1865, #1949), and
-# the glyph draws at the coins' own weight (#1949, THEME_PEN): all three read from the dashboard, which pins them to
-# TopBar.tsx and Landing.tsx (check_pen_parity.mjs (6)), so the page cannot drift from them.
-m = re.search(r'\nvar SUN_BOX = "([^"]+)", MOON_BOX = "([^"]+)";', DASH); assert m, "theme boxes"
-SUN_BOX, MOON_BOX = m.group(1), m.group(2)
-m = re.search(r"\nvar THEME_PEN = ([0-9.]+);", DASH); assert m, "theme pen"
-THEME_PEN = m.group(1)
-# THE LINE BETWEEN ROWS (#1949): one straight line, the dashboard's ROW_RULE_W (Learn's --row-rule-w), where it was 1.5px dashed
-m = re.search(r"\nROW_RULE_W = (\d+)\n", DASH); assert m, "row rule"
-ROW_RULE_W = m.group(1)
+def token_blocks(css_src: str) -> tuple[str, str, str]:
+    """app.css's three token rules, their comments left behind: the yarns, light, and dark's declarations"""
+    def body(opener):
+        inner = find(rf"^{re.escape(opener)}(.*?)^\}}$", css_src, f"the token rule '{opener.splitlines()[0]}'", APP_CSS).group(1)
+        lines = (l.rstrip() for l in re.sub(r"/\*.*?\*/", " ", inner, flags=re.S).split("\n"))
+        return "\n".join(l for l in lines if l)
+    yarns = body(":root {\n  --brand-gold")
+    light = body(':root, :root[data-theme="light"] {')
+    dark = body(':root[data-theme="dark"] {')
+    return f":root {{\n  --brand-gold{yarns}\n}}", f':root, :root[data-theme="light"] {{\n{light}\n}}', dark
 
-CSS = f"""
+
+def css(faces: str, yarns: str, light: str, dark: str) -> str:
+    return f"""
 {faces}
 /* Trioscript — TrioTheo's typeface, a modified Fredoka under the SIL OFL 1.1 (OFL.txt) */
-{LIGHT}
+/* tokens */
+{yarns}
+{light}
 @media (prefers-color-scheme: dark) {{
   :root:not([data-theme="light"]) {{
-{DARK}
+{dark}
   }}
 }}
 :root[data-theme="dark"] {{
-{DARK}
+{dark}
 }}
+/* end of tokens */
+/* the page's own: app.css has no label purple */
+:root {{ --label-purple: color-mix(in srgb, var(--brand-purple) 80%, #000000); }}
 * {{ box-sizing: border-box; }}
 html, body {{ margin: 0; }}
 body {{
@@ -74,25 +70,20 @@ a {{ color: inherit; }}
 @media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) .mark .light {{ display: none; }} :root:not([data-theme="light"]) .mark .dark {{ display: block; }} }}
 :root[data-theme="dark"] .mark .light {{ display: none; }} :root[data-theme="dark"] .mark .dark {{ display: block; }}
 .eyebrow {{ display: block; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--label-purple); margin-bottom: 2px; }}
-h1 {{ margin: 0; font-size: 30px; font-weight: 800; letter-spacing: 0.05em; line-height: 1.15; color: var(--headline-ink); text-wrap: balance; }}
+h1 {{ margin: 0; font-size: 32px; font-weight: 800; letter-spacing: 0.05em; line-height: 1.15; color: var(--headline-ink); text-wrap: balance; }}
 .sub {{ margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--muted); }}
 .brand-text {{ min-width: 0; flex: 1; }}
-/* THE HEADER IS THE SETTINGS PAGE'S ROW (owner ask 2026-10-16): a back coin on the left, the title, and the
-   theme coin where the gear sits — both coins the profile header's own 54px (CoinBack's box), the back coin in
-   CoinBack's dress (seed 9021 ghost in blue, ring 78% to black, chevron 60%), the theme coin in the toggle yarn */
+/* the header is the Settings page's row: a back coin, the title, the theme coin where the gear sits; both coins
+   are CoinBack's 54px */
 .hcoin {{ flex: none; width: 54px; height: 54px; border: 0; background: none; padding: 0; cursor: pointer; position: relative; display: grid; place-items: center; text-decoration: none; }}
 .hcoin .btn-svg {{ position: absolute; inset: 0; pointer-events: none; }}
 .hcoin svg.glyph {{ position: relative; width: 32px; height: 32px; }}
-/* THE THEME GLYPH IS THE LANDING'S (owner note 2026-10-17: "it needs to match what the light mode icon looks like on the
-   TrioTheo landing page… the icon itself is too big"): its hand-drawn moon and sun at 26px at every width, Learn's and the
-   landing's THEME_GLYPH_PX since #1949 (the owner: "the icon seems thin"; at 19px in the 54px coin the odd free space set it
-   half a pixel off); THE COIN'S OWN MARK since #1987 (the conductor's Q7, "no coin wears a black ring", on the owner's s9: the
-   fill at 60% to black, Learn's .topbar-coin.topbar-theme and the dashboard's .tcoin), where it was plum on the purple coin and
-   white lines in dark mode — the landing toggle's old rule */
+/* the sun and moon at 26px at every width (TopBar's THEME_GLYPH_PX); a coin's mark is its fill at 60% to black */
 .theme svg.glyph {{ width: 26px; height: 26px; }}
 .theme {{ color: color-mix(in srgb, var(--toggle-coin) 60%, #000000); }}
 .back {{ color: color-mix(in srgb, var(--brand-blue) 60%, #000); }}
-.coin .btn-svg {{ position: absolute; inset: 0; pointer-events: none; }}
+/* the pen's drawn svgs carry no style of their own: Back Office sizes them from app.css, this page from here */
+.btn-svg svg, .coin > svg {{ position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }}
 /* the pen draws a card into a viewBox padded 6px on every side; the SVG's box is padded the same
    or `meet` fits the taller viewBox to a wide card's height and shrinks its width (measured) */
 .card .btn-svg {{ position: absolute; inset: -6px; pointer-events: none; }}
@@ -105,40 +96,37 @@ h2 {{ margin: 0 0 12px; font-size: 13px; font-weight: 800; letter-spacing: 0.08e
 .banner-title {{ font-size: 24px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.2; }}
 .checked {{ margin: -6px 0 18px; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }}
 /* COMPONENTS — a name, a status word, a thin uptime strip, the caption under it */
-.row {{ padding: 12px 0; border-top: {ROW_RULE_W}px solid var(--nav-border); }}
+.row {{ padding: 12px 0; border-top: var(--row-rule-w) solid var(--nav-border); }}
 .row:first-of-type {{ border-top: 0; padding-top: 2px; }}
-.row-top {{ display: flex; align-items: center; gap: 10px; }}
-.name {{ flex: 1; min-width: 0; font-size: 18px; font-weight: 800; color: var(--headline-ink); letter-spacing: 0.02em; }}
-.status {{ display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }}
-.status.up {{ color: color-mix(in srgb, var(--brand-green) 60%, #000); }}
-.status.down {{ color: var(--brand-scarlet); }}
-/* in dark mode the green word lifts to the bright yarn — the 60% mark sank into the night ground (found on the 2026-10-17
-   ride; the landing's footer coins carry the same lift for the same reason) */
-@media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) .status.up {{ color: var(--brand-green); }} }}
-:root[data-theme="dark"] .status.up {{ color: var(--brand-green); }}
+/* a name never runs into its status: it wraps between words, and if a word still cannot fit, the status drops a line */
+.row-top {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }}
+.name {{ flex: 1; min-width: min-content; font-size: 18px; font-weight: 800; color: var(--headline-ink); letter-spacing: 0.02em; }}
+.status {{ display: inline-flex; align-items: center; gap: 7px; margin-left: auto; font-size: 14px; font-weight: 800; letter-spacing: 0.02em; white-space: nowrap; }}
+/* the yarns' readable inks, per theme (app.css) */
+.status.up {{ color: var(--ink-green); }}
+.status.down {{ color: var(--ink-scarlet); }}
 .coin {{ position: relative; flex: none; width: 18px; height: 18px; }}
-/* THE DAY TUBES (owner note 2026-10-17: "make those the same design as we do for the progress bar pills… double-layered"):
-   each day is Learn's progress-bar tube (SectionsView's DoodleBar) stood on its end — the sunken ground and the track's
-   ONE line at PILL_LINE 3.3 stepped in (#1987: it was 2.2 and a second line slipped (1.6, 1.4) at 0.55), then the fill in
-   the day's yarn with its ring. A day with no check is the empty tube. One SVG per strip, drawn at the strip's real width (the pen's rule) and redrawn when it changes. */
+/* THE DAY TUBES: each day is Learn's progress-bar tube stood on its end, the sunken ground and the fill in the
+   day's yarn, one line each; a day with no check is the empty tube. One SVG per strip, drawn at the strip's real
+   width and redrawn when it changes */
 .days {{ position: relative; height: 34px; margin-top: 12px; }}
 .days svg {{ position: absolute; left: -4px; top: -4px; overflow: visible; display: block; }}
-.days-cap {{ display: flex; justify-content: space-between; align-items: baseline; margin-top: 5px; font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }}
+.days-cap {{ display: flex; justify-content: space-between; align-items: baseline; margin-top: 5px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }}
 .days-cap b {{ color: var(--muted); font-weight: 800; }}
-/* PAST INCIDENTS — a day at a time, the last fourteen, newest first */
-.dayblk {{ padding: 14px 0 12px; border-top: {ROW_RULE_W}px solid var(--nav-border); }}
+/* PAST INCIDENTS — a day at a time, newest first, a week to a page */
+.dayblk {{ padding: 14px 0 12px; border-top: var(--row-rule-w) solid var(--nav-border); }}
 .dayblk:first-of-type {{ border-top: 0; padding-top: 2px; }}
 .dayhd {{ font-size: 16px; font-weight: 800; color: var(--headline-ink); letter-spacing: 0.02em; }}
-.none {{ margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--faint); }}
+.none {{ margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--muted); }}
 .inc {{ margin-top: 10px; }}
-.inc-title {{ display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: var(--brand-scarlet); letter-spacing: 0.02em; }}
+.inc-title {{ display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 800; color: var(--ink-scarlet); letter-spacing: 0.02em; }}
 .inc-title.over {{ color: var(--headline-ink); }}
 .upd {{ display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px; margin-top: 8px; padding-left: 26px; }}
 .upd b {{ font-size: 14px; font-weight: 800; color: var(--headline-ink); letter-spacing: 0.03em; }}
 .upd span {{ font-size: 14px; color: var(--ink); }}
-.upd small {{ grid-column: 2; font-size: 12px; font-weight: 600; color: var(--faint); font-variant-numeric: tabular-nums; }}
+.upd small {{ grid-column: 2; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }}
 .quiet {{ font-size: 15px; font-weight: 600; color: var(--muted); }}
-.more {{ display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: {ROW_RULE_W}px solid var(--nav-border); }}
+.more {{ display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: var(--row-rule-w) solid var(--nav-border); }}
 .pcoin {{ position: relative; width: 54px; height: 54px; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; flex: none; }}
 .pcoin:disabled {{ cursor: default; }}
 .pcoin .btn-svg {{ position: absolute; inset: 0; pointer-events: none; }}
@@ -147,37 +135,37 @@ h2 {{ margin: 0 0 12px; font-size: 13px; font-weight: 800; letter-spacing: 0.08e
 
 .foot {{ margin-top: 28px; font-size: 14px; font-weight: 600; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }}
 .foot a {{ color: var(--brand-blue); text-decoration: none; font-weight: 800; }}
-@media (max-width: 480px) {{ .page {{ padding: 24px 16px 64px; }} h1 {{ font-size: 26px; }} .banner-title {{ font-size: 20px; }} .days {{ height: 30px; }} .upd {{ grid-template-columns: 1fr; padding-left: 0; }} .upd small {{ grid-column: 1; }} }}
+@media (max-width: 480px) {{ .page {{ padding: 24px 16px 64px; }} .banner-title {{ font-size: 20px; }} .days {{ height: 30px; }} .upd {{ grid-template-columns: 1fr; padding-left: 0; }} .upd small {{ grid-column: 1; }} }}
+/* the narrow header: under 346px "Status" at 32px no longer fits the usual column, so the title gets room first
+   (tighter gaps and sides, a smaller mark; the coins stay 54px). It holds 32px down to 306px and is 29px below,
+   the most that fits at 296px. The cards give up some side too, so "triotheo.com" keeps one line with its status */
+@media (max-width: 345px) {{ .page {{ padding-left: 10px; padding-right: 10px; }} .brand {{ gap: 8px; }} .mark {{ width: 36px; height: 36px; }} .card.sk {{ padding-left: 12px; padding-right: 12px; }} .row-top {{ gap: 8px; }} }}
+@media (max-width: 305px) {{ h1 {{ font-size: 29px; }} }}
 """
 
 JS = r"""
-var S = {};
+var ST = {};   // the page's state (S is the pen's svg maker)
+var SVG_STYLE = "position:absolute;inset:0;width:100%;height:100%;overflow:visible";   // the one drawing built as a string
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
 function ago(iso) { var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); if (m < 1) return "just now"; if (m < 60) return m + " min ago"; var h = Math.round(m / 60); if (h < 48) return h + (h === 1 ? " hour ago" : " hours ago"); return Math.round(h / 24) + " days ago"; }
 function clock(iso) { return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
 function dateHd(d) { return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); }
 function dur(a, b) { var m = Math.max(1, Math.round((new Date(b || Date.now()) - new Date(a)) / 60000)); return m < 60 ? m + " min" : (m / 60).toFixed(1).replace(/\.0$/, "") + " h"; }
 function localDay(iso) { var d = new Date(iso); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-function coinSVG(yarn, seed) {
-  var box = 68, r = 26 - ringIn(2.6), ring = "color-mix(in srgb, " + yarn + " 80%, #000000)", face = jitterCircle(r, box, seed, Math.min(1.6, ringAmp(r)));
-  return '<svg viewBox="0 0 ' + box + ' ' + box + '" aria-hidden="true" style="' + SVG_STYLE + '">'
-    + '<path d="' + face + '" fill="' + yarn + '"/>'
-    + '<path d="' + face + '" fill="none" stroke="' + ring + '" stroke-width="' + ringPen(2.6) + '" stroke-linecap="round"/></svg>';
-}
-/* a FILLED drawn card — the banner — in the calm pen's hand: ONE line at CARD_LINE stepped in 0.65 (calmCardLine, #1987 round 3;
-   it was two passes), the fill in its own path (#1851) */
+/* a FILLED drawn card, the banner: one line at CARD_LINE, the fill in the line's own path */
 function fillCard(el, yarn) {
-  var wrap = el.querySelector(".btn-svg"), seed = +el.dataset.seed, ring = "color-mix(in srgb, " + yarn + " 78%, #000000)";
+  el.dataset.yarn = yarn;
+  /* every render refills the banner, so the redraw reads the span and the yarn at draw time */
   once(el, function () {
-    var w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
-    var cl = calmCardLine(w, h, 20, seed);
+    var wrap = el.querySelector(".btn-svg"), w = el.offsetWidth, h = el.offsetHeight; if (!wrap || !w || !h) return;
+    var cl = calmCardLine(w, h, 20, +el.dataset.seed), face = el.dataset.yarn;
     wrap.innerHTML = '<svg viewBox="-6 -6 ' + (w + 12) + ' ' + (h + 12) + '" aria-hidden="true" style="' + SVG_STYLE + '">'
-      + '<path d="' + cl.d + '" transform="' + cl.t + '" fill="' + yarn + '" stroke="' + ring + '" stroke-width="' + CARD_LINE + '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      + '<path d="' + cl.d + '" transform="' + cl.t + '" fill="' + face + '" stroke="' + mix(face, 78) + '" stroke-width="' + CARD_LINE + '" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   });
 }
 var YARN = { up: "var(--brand-green)", partial: "var(--brand-orange)", down: "var(--brand-scarlet)" };
 function drawStrip(el) {
-  var list = (S.strips || {})[el.dataset.id], W = el.clientWidth, H = el.clientHeight; if (!list || !W || !H) return;
+  var list = (ST.strips || {})[el.dataset.id], W = el.clientWidth, H = el.clientHeight; if (!list || !W || !H) return;
   // a PILL, never a bean: a day's tube is at most 14px wide, centred in its thirtieth of the strip (at ~23px a slot on
   // a desktop a tube that filled it was nearly round), so the ends of the strip still meet "30 days ago" and "today"
   var n = list.length, slot = W / n, w = Math.min(slot - 3, 14), base = 9861 + (+el.dataset.seed) * 7, out = "";
@@ -197,10 +185,10 @@ function drawStrips() {
   // one observer for every strip: the rows are rebuilt each load, so an observer per strip would pile up
   if (!box.watched && window.ResizeObserver) { box.watched = true; new ResizeObserver(function () { box.querySelectorAll(".days").forEach(drawStrip); }).observe(box); }
 }
-var WORD = { up: "All Systems Operational", partial: "Partial System Outage", down: "Major System Outage" };
+var WORD = { up: "All systems operational", partial: "Partial outage", down: "Major outage" };
 var ROWWORD = { up: "Operational", down: "Outage" };
 function render() {
-  var st = S.status, hist = S.history || [], inc = S.incidents || [];
+  var st = ST.status, hist = ST.history || [], inc = ST.incidents || [];
   var banner = document.getElementById("banner");
   banner.innerHTML = '<span class="btn-svg"></span><div class="banner-title">' + esc(WORD[st.overall]) + '</div>';
   fillCard(banner, YARN[st.overall]);
@@ -213,22 +201,21 @@ function render() {
     var byDay = {}; mine.forEach(function (h) { var k = localDay(h.t); byDay[k] = byDay[k] || { n: 0, d: 0 }; byDay[k].n++; if (h.s[id] !== "up") byDay[k].d++; });
     var list = days.map(function (k) { var b = byDay[k]; var cls = !b ? "" : b.d === 0 ? "up" : b.d === b.n ? "down" : "partial";
       return { cls: cls, tip: k + (b ? ": " + (b.n - b.d) + " of " + b.n + " checks up" : ": no checks") }; });
-    (S.strips = S.strips || {})[id] = list;
+    (ST.strips = ST.strips || {})[id] = list;
     var tally = { up: 0, partial: 0, down: 0, "": 0 }; list.forEach(function (d) { tally[d.cls]++; });
     var said = [[tally.up, "all up"], [tally.partial, "partly down"], [tally.down, "down"], [tally[""], "with no checks"]]
       .filter(function (x) { return x[0]; }).map(function (x) { return x[0] + (x[0] === 1 ? " day " : " days ") + x[1]; }).join(", ");
     var strip = '<div class="days" data-id="' + esc(id) + '" data-seed="' + seed + '" role="img" aria-label="Last 30 days: ' + said + '"></div>';
     var seen = Object.keys(byDay).length;
     rows += '<div class="row"><div class="row-top"><span class="name">' + esc(s.name) + '</span>'
-      + '<span class="status ' + s.state + '" title="' + (s.state === "up" ? s.ms + " ms" : esc(s.note || "no answer")) + '"><span class="coin" aria-hidden="true">' + coinSVG(YARN[s.state], seed += 13) + '</span>' + ROWWORD[s.state] + '</span></div>'
+      + '<span class="status ' + esc(s.state) + '" title="' + (s.state === "up" ? esc(s.ms) + " ms" : esc(s.note || "no answer")) + '"><span class="coin" data-yarn="' + YARN[s.state] + '" data-seed="' + (seed += 13) + '" aria-hidden="true"></span>' + ROWWORD[s.state] + '</span></div>'
       + strip
       + '<div class="days-cap"><span>30 days ago</span><b>' + (pct === null ? "no checks yet" : pct + "% uptime over " + seen + (seen === 1 ? " day" : " days")) + '</b><span>today</span></div></div>';
   });
   document.getElementById("services").innerHTML = rows;
   drawStrips();
-  // the last SEVEN days, newest first — each day its incidents, or the line that it had none;
-  // "Show the week before" pages back seven at a time, as far as the 30 days of history go
-  // (owner note on the review board, 2026-10-16: paginate, show the current week)
+  // the last SEVEN days, newest first: each day its incidents, or the line that it had none; the pager's coins
+  // step a week at a time, as far as the 30 days of history go
   var byStart = {};
   inc.forEach(function (x) { var k = localDay(x.started); (byStart[k] = byStart[k] || []).push(x); });
   function dayBlock(d) {
@@ -236,44 +223,39 @@ function render() {
     var h = '<div class="dayblk"><div class="dayhd">' + esc(dateHd(dt)) + '</div>';
     if (!list.length) h += '<p class="none">' + (d === 0 ? "No incidents reported today." : "No incidents reported.") + '</p>';
     list.forEach(function (x) {
-      h += '<div class="inc"><div class="inc-title' + (x.ended ? " over" : "") + '"><span class="coin" aria-hidden="true">' + coinSVG(x.ended ? YARN.up : YARN.down, 700 + d) + '</span>' + esc(x.name) + (x.ended ? " outage" : " is down") + '</div><div class="upd">';
+      h += '<div class="inc"><div class="inc-title' + (x.ended ? " over" : "") + '"><span class="coin" data-yarn="' + (x.ended ? YARN.up : YARN.down) + '" data-seed="' + (700 + d) + '" aria-hidden="true"></span>' + esc(x.name) + (x.ended ? " outage" : " is down") + '</div><div class="upd">';
       if (x.ended) h += '<b>Recovered</b><span>' + esc(x.name) + ' answered again, after about ' + esc(dur(x.started, x.ended)) + '.</span><small>' + esc(dateHd(new Date(x.ended))) + ', ' + esc(clock(x.ended)) + '</small>';
-      else h += '<b>Ongoing</b><span>Still down, ' + esc(dur(x.started)) + ' so far. Checked again every ' + st.every_minutes + ' minutes.</span><small>' + esc(dateHd(new Date())) + ', ' + esc(clock(new Date().toISOString())) + '</small>';
+      else h += '<b>Ongoing</b><span>Still down, ' + esc(dur(x.started)) + ' so far. Checked again every ' + esc(st.every_minutes) + ' minutes.</span><small>' + esc(dateHd(new Date())) + ', ' + esc(clock(new Date().toISOString())) + '</small>';
       h += '<b>Detected</b><span>' + esc(x.note ? x.note + " on two checks in a row." : "No answer on two checks in a row.") + '</span><small>' + esc(dateHd(new Date(x.started))) + ', ' + esc(clock(x.started)) + '</small></div></div>';
     });
     return h + '</div>';
   }
-  var PAGE = 7, MAXD = 30, pages = Math.ceil(MAXD / PAGE), page = Math.min(Math.max(S.page || 0, 0), pages - 1), html = "";
+  var PAGE = 7, MAXD = 30, pages = Math.ceil(MAXD / PAGE), page = Math.min(Math.max(ST.page || 0, 0), pages - 1), html = "";
   for (var d = page * PAGE; d < Math.min((page + 1) * PAGE, MAXD); d++) html += dayBlock(d);
   document.getElementById("incidents").innerHTML = html;
-  // THE PAGER — a back coin and a forward coin in CoinBack's dress with the count between them; the coin
-  // with nowhere to go is ghosted, never hidden (a hidden control reads as a bug — the house rule)
+  // THE PAGER: a back coin and a forward coin in CoinBack's dress, the count between them; the coin with nowhere
+  // to go is ghosted, never hidden (a hidden control reads as a bug)
   var more = document.getElementById("more");
   more.innerHTML = '<button type="button" class="pcoin" data-dir="-1" aria-label="Newer week"' + (page === 0 ? " disabled" : "") + '><span class="btn-svg"></span><svg class="glyph" viewBox="0.1 0 24 24" aria-hidden="true"><path d="' + caretPath("left") + '" fill="none" stroke="currentColor" stroke-width="' + CARET_PEN + '" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
     + '<span class="pcount">' + (page + 1) + ' of ' + pages + '</span>'
     + '<button type="button" class="pcoin is-right" data-dir="1" aria-label="Older week"' + (page === pages - 1 ? " disabled" : "") + '><span class="btn-svg"></span><svg class="glyph" viewBox="-0.1 0 24 24" aria-hidden="true"><path d="' + caretPath("left") + '" fill="none" stroke="currentColor" stroke-width="' + CARET_PEN + '" stroke-linecap="round" stroke-linejoin="round" transform="translate(24 0) scale(-1 1)"/></svg></button>';
   more.querySelectorAll(".pcoin").forEach(function (b) {
-    coinInto(b, "var(--brand-blue)", b.disabled);
-    b.addEventListener("click", function () { S.page = page + (+b.dataset.dir); render(); });
+    pagerCoin(b, b.disabled);
+    b.addEventListener("click", function () { ST.page = page + (+b.dataset.dir); render(); });
   });
+  document.querySelectorAll(".coin").forEach(function (c) { put(c, [coinFace(+c.dataset.seed, c.dataset.yarn)]); });
   document.querySelectorAll(".card.sk").forEach(sketch);
 }
-// CoinBack, as the Learn app draws it: a ghost coin at seed 9021 in the family yarn, the ring the yarn's 78%
-// dark variant at the calm ring hand, the fill in the ring's own path (#1851), the chevron the house's one caret (caretPath) in the 60% mark
-function coinInto(el, yarn, ghost) {
-  var ring = "color-mix(in srgb, " + yarn + " 78%, #000000)", box = 68, r = 26 - ringIn(2.6);
-  var fill = ghost ? "var(--coin-ghost)" : yarn, stroke = ghost ? "var(--nav-border)" : ring, face = jitterCircle(r, box, 9021, Math.min(1.6, ringAmp(r)));
-  el.querySelector(".btn-svg").innerHTML = '<svg viewBox="0 0 ' + box + ' ' + box + '" aria-hidden="true" style="' + SVG_STYLE + '">'
-    + '<path d="' + face + '" fill="' + fill + '"/>'
-    + '<path d="' + face + '" fill="none" stroke="' + stroke + '" stroke-width="' + ringPen(2.6) + '" stroke-linecap="round"/></svg>';
-  el.style.color = ghost ? "var(--divider-ink)" : "color-mix(in srgb, " + yarn + " 60%, #000000)";
+// every coin on the page is Back Office's coinFace: a true circle, its ring the fill's 78%
+function pagerCoin(el, ghost) {
+  var face = coinFace(9021, ghost ? "var(--coin-ghost)" : "var(--brand-blue)");
+  if (ghost) face.lastChild.setAttribute("stroke", "var(--nav-border)");   // a ghost coin keeps the grey line
+  put(el.querySelector(".btn-svg"), [face]);
+  el.style.color = ghost ? "var(--divider-ink)" : mix("var(--brand-blue)", 60);
 }
 function backInit() {
-  var a = document.getElementById("back"), yarn = "var(--brand-blue)", ring = "color-mix(in srgb, " + yarn + " 78%, #000000)";
-  var box = 68, r = 26 - ringIn(2.6), face = jitterCircle(r, box, 9021, Math.min(1.6, ringAmp(r)));
-  a.querySelector(".btn-svg").innerHTML = '<svg viewBox="0 0 ' + box + ' ' + box + '" aria-hidden="true" style="' + SVG_STYLE + '">'
-    + '<path d="' + face + '" fill="' + yarn + '"/>'
-    + '<path d="' + face + '" fill="none" stroke="' + ring + '" stroke-width="' + ringPen(2.6) + '" stroke-linecap="round"/></svg>';
+  var a = document.getElementById("back");
+  put(a.querySelector(".btn-svg"), [coinFace(9021, "var(--brand-blue)")]);
   a.querySelector(".glyph").setAttribute("viewBox", "0.1 0 24 24");
   a.querySelector(".glyph").innerHTML = '<path d="' + caretPath("left") + '" stroke="currentColor" stroke-width="' + CARET_PEN + '" stroke-linecap="round" stroke-linejoin="round" fill="none"/>';
 }
@@ -283,7 +265,7 @@ function themeInit() {
   var b = document.getElementById("theme");
   function isDark() { var a = document.documentElement.getAttribute("data-theme"); return a === "dark" || (!a && matchMedia("(prefers-color-scheme: dark)").matches); }
   function draw() { var dark = isDark();
-    b.querySelector(".btn-svg").innerHTML = coinSVG("var(--toggle-coin)", 9733);
+    put(b.querySelector(".btn-svg"), [coinFace(9733, "var(--toggle-coin)")]);
     b.querySelector(".glyph").setAttribute("viewBox", dark ? SUN_BOX : MOON_BOX);
     b.querySelector(".glyph").innerHTML = '<path d="' + (dark ? SUN_D : MOON_D) + '"/>';
     b.setAttribute("aria-label", dark ? "Switch to light" : "Switch to dark"); }
@@ -293,16 +275,37 @@ function themeInit() {
 function load() {
   var q = "?t=" + Date.now();
   Promise.all(["status.json", "history.json", "incidents.json"].map(function (f) { return fetch(f + q, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }))
-    .then(function (r) { S.status = r[0]; S.history = r[1] || []; S.incidents = r[2] || [];
+    .then(function (r) { ST.status = r[0]; ST.history = r[1] || []; ST.incidents = r[2] || [];
       var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
       ready.then(function () {
-        if (!S.status) { document.getElementById("banner").innerHTML = '<p class="quiet">No check has run yet.</p>'; document.querySelectorAll(".card.sk").forEach(sketch); return; }
+        if (!ST.status) { document.getElementById("banner").innerHTML = '<p class="quiet">No check has run yet.</p>'; document.querySelectorAll(".card.sk").forEach(sketch); return; }
         render(); }); });
 }
 backInit(); themeInit(); load(); setInterval(load, 120000);
 """
 
-HTML = f"""<!doctype html>
+
+def build(repo: Path, pen: str) -> str:
+    """index.html as text, from the platform checkout and the pen; writes nothing"""
+    def uri(rel, mime):
+        return f"data:{mime};base64,{base64.b64encode(read(repo, rel)).decode('ascii')}"
+
+    js = read(repo, APP_JS).decode("utf-8")
+    # the theme coin's glyphs, boxes and weight are Back Office's (TopBar.tsx's there)
+    sun_box, moon_box = find(r'^var SUN_BOX = "([^"\n]+)", MOON_BOX = "([^"\n]+)";', js, "var SUN_BOX, MOON_BOX").groups()
+    theme_pen = find(r"^var THEME_PEN = ([0-9.]+);", js, "var THEME_PEN").group(1)
+    sun_d = find(r'^var SUN_D = "([^"\n]+)";', js, "var SUN_D").group(1)
+    # the moon is Lucide's, so its licence notice travels with the path
+    notice, moon_d = find(r'^(/\*!(?:(?!\*/).)*?ISC License(?:(?!\*/).)*\*/)\nvar MOON_D = "([^"\n]+)";', js, "var MOON_D under its ISC License notice").groups()
+    faces = "\n".join(
+        f'@font-face {{ font-family: "Trioscript"; src: url("{uri(path, "font/woff2")}") format("woff2"); '
+        f'font-weight: {w}; font-style: normal; font-display: swap; }}' for w, path in FONTS)
+    style = css(faces, *token_blocks(read(repo, APP_CSS).decode("utf-8")))
+    undefined = sorted(set(re.findall(r"var\((--[\w-]+)", style + JS)) - set(re.findall(r"(--[\w-]+)\s*:", style)))
+    if undefined:
+        raise Missing(f"the token {', '.join(undefined)} in {APP_CSS}")
+
+    return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -312,7 +315,7 @@ HTML = f"""<!doctype html>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="96x96" href="{uri(FAV_PNG, 'image/png')}">
 <link rel="icon" type="image/svg+xml" href="{uri(FAV_SVG, 'image/svg+xml')}">
-<style>{CSS}</style>
+<style>{style}</style>
 </head>
 <body>
 <main class="page">
@@ -320,7 +323,7 @@ HTML = f"""<!doctype html>
     <a id="back" class="hcoin back" href="https://triotheo.com/" aria-label="Back to triotheo.com" title="Back to triotheo.com"><span class="btn-svg"></span><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"></svg></a>
     <span class="mark" aria-hidden="true"><img class="light" alt="" src="{uri(MARK, 'image/svg+xml')}"><img class="dark" alt="" src="{uri(MARK_DARK, 'image/svg+xml')}"></span>
     <div class="brand-text"><span class="eyebrow">TrioTheo</span><h1>Status</h1><p class="sub">Is triotheo.com up right now?</p></div>
-    <button id="theme" class="hcoin theme" type="button" aria-label="Switch theme"><span class="btn-svg"></span><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="{THEME_PEN}" stroke-linecap="round" stroke-linejoin="round"></svg></button>
+    <button id="theme" class="hcoin theme" type="button" aria-label="Switch theme"><span class="btn-svg"></span><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="{theme_pen}" stroke-linecap="round" stroke-linejoin="round"></svg></button>
   </header>
   <section id="banner" class="card banner" data-seed="9701"><span class="btn-svg"></span></section>
   <p id="checked" class="checked"></p>
@@ -328,11 +331,29 @@ HTML = f"""<!doctype html>
   <section class="card sk" data-seed="9703" data-radius="20"><span class="btn-svg"></span><h2>Past incidents</h2><div id="incidents"></div><div id="more" class="more"></div></section>
   <footer class="foot"><span>Checked from GitHub&rsquo;s runners and served from GitHub Pages, so this page stays up when the site does not.</span></footer>
 </main>
-<script>{PEN}</script>
-<script>var SUN_D = {json.dumps(SUN_D)}, MOON_D = {json.dumps(MOON_D)}, SUN_BOX = {json.dumps(SUN_BOX)}, MOON_BOX = {json.dumps(MOON_BOX)};</script>
+<script id="pen">{pen}</script>
+<script id="glyphs">var SUN_D = {json.dumps(sun_d)}, SUN_BOX = {json.dumps(sun_box)}, MOON_BOX = {json.dumps(moon_box)};
+{notice}
+var MOON_D = {json.dumps(moon_d)};</script>
 <script>{JS}</script>
 </body>
 </html>
 """
-(HERE / "index.html").write_text(HTML)
-print(f"index.html: {len(HTML.encode()) // 1024} KB")
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("usage: build_page.py <triotheo platform root>", file=sys.stderr)
+        return 2
+    try:
+        html = build(Path(sys.argv[1]), (HERE / "pen.js").read_text(encoding="utf-8"))
+    except Missing as e:
+        print(f"build_page stopped, missing: {e}", file=sys.stderr)
+        return 1
+    (HERE / "index.html").write_text(html, encoding="utf-8")
+    print(f"index.html: {len(html.encode()) // 1024} KB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
