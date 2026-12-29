@@ -1,34 +1,17 @@
-/* THE PEN — ported verbatim from scripts/owner_dashboard.py (itself a port of the Learn app's
-   drawnChrome / CoinChrome at the same seeds), the CALM pen of #1851 included. Edit there, re-extract here; never by hand. */
-
-var SVG_STYLE = "position:absolute;inset:0;width:100%;height:100%;overflow:visible";
-
+/* THE PEN: cut from deploy/gcp/ops-app/static/app.js in the TrioTheo platform by extract_pen.py. Never edit by hand. */
 function mulberry(seed) { var s = seed >>> 0; return function () { return (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }; }
-
-/* ── THE CALM PEN (#1851, the house-wide calm sweep; the owner, 2026-11-17: "yes apply these changes to dashboards as
-   well"). Learn's pick, ported number for number from drawnChrome.ts and doodleGlyphs.tsx: a card's runs on the pill's
-   hand (CALM_HAND), every corner ±0.33 at r16, every pill on the calm stadium, every coin's ring at RING_AMP and every
-   fill in its line's own path. webapp/learn-doodle/scripts/check_pen_parity.mjs runs this block beside Learn's own
-   functions, byte for byte, and fails a number that differs. Keep it plain ES5 with no dollar sign (string.Template). ── */
 var CALM_PILL = 0.28, PILL_AMP = 0.8, SKETCH_AMP = 1.3, SKETCH_AMP_2 = 1.2, CALM_GAP = 8;
 var CALM_HAND = { card: CALM_PILL, card2: CALM_PILL, corner: 0.33, pill: CALM_PILL };
 var SKETCH_PASS = { w1: 2.6, w2: 2.2, opacity: 0.6, slip: [1.3, 1.1] };
-/* the bars' and rails' baked edge tile's old two passes (Learn's EDGE_PASS, #1987): kept so
-   check_pen_parity.mjs holds the number to Learn's on every pen. This page draws no edge tile, and no line below reads it */
 var EDGE_PASS = { w1: 2.2, w2: 2, opacity: 0.55, slip: [1.6, 1.4] };
-/* NO LINE IS DRAWN TWICE (#1987, round 2 of the Icon Weight Board; Learn's drawnChrome.ts, number for number): a pill, a
-   badge and a tube are each ONE stroke at LINE_PEN (1.5) times their first pass (a pill's 2.2 is 3.3), its path stepped in
-   by half the growth so the outer ink stays where it was; the fill is that path's own. ROUND 3 (the owner's Q1 on cards,
-   "yes, recommended"): a card is one line too, its 2.6 at CARD_LINE 3.9 stepped in 0.65 (calmCardLine below) */
 var LINE_PEN = 1.5;
 function linePen(w) { return Math.round(w * LINE_PEN * 100) / 100; }
 function lineIn(w) { return (linePen(w) - w) / 2; }
 var PILL_LINE = linePen(2.2);
 function pillStep(from) { if (from === undefined) from = 2.2; return (PILL_LINE - from) / 2; }
 var RING_AMP = (0.28 * 26) / 13.5;
-function ringAmp(r) { return (RING_AMP * r) / 26; }
-/* the ring is one line, only thicker (#1949, CoinChrome.tsx RING_PEN / ringPen / ringIn): RING_PEN times the width it
-   drew at (2.6 to 3.3 in the 68 box), its path stepped in by half the growth so the coin keeps its size */
+var CALM_RINGS = true;
+function ringAmp(r) { return CALM_RINGS ? 0 : (RING_AMP * r) / 26; }
 var RING_PEN = 3.3 / 2.6;
 function ringPen(w) { return Math.round(w * RING_PEN * 100) / 100; }
 function ringIn(w) { return (ringPen(w) - w) / 2; }
@@ -49,8 +32,6 @@ function jitterRect(w, h, r, seed, amp, cornerAmp, gap) {
   seg(w - r, h, r, h, nTop); arc(r, h - r, Math.PI / 2, Math.PI, 3);
   seg(0, h - r, 0, r, nSide); arc(r, r, Math.PI, 1.5 * Math.PI, 3);
   var j = pts.map(function (p, i) { var a = cornerAmp !== undefined && corner[i] ? cornerAmp : amp; return [p[0] + (rnd() - 0.5) * 2 * a, p[1] + (rnd() - 0.5) * 2 * a]; });
-  /* closed midpoint to midpoint (Learn's #1987 round 4; the owner: "There's still a jagged line"): from the midpoint of
-     the last and first points, through every point, wrapping; the chain had started AT the first and Z ran straight back */
   var n = j.length, d = "M " + ((j[n - 1][0] + j[0][0]) / 2).toFixed(1) + " " + ((j[n - 1][1] + j[0][1]) / 2).toFixed(1);
   for (var i = 0; i < n; i++) {
     var px = j[i][0], py = j[i][1], x = j[(i + 1) % n][0], y = j[(i + 1) % n][1];
@@ -108,33 +89,23 @@ function calmStadium(w, h, seed, amp, cap) {
 function drawnStadium(w, h, seed, cap) {
   return calmStadium(w, h, seed, calmPillAmp(Math.min(cap !== undefined && cap < h / 2 ? cap : h / 2, w / 2)), cap);
 }
-/* THE CARET, one drawing in four directions (#1851, round 3 — the owner's w4: "fix the icon for the back caret to be a
-   little bit more stable, similar to how we do the down caret"): Learn's doodleGlyphs `caretPath` and `CARET_PEN`, the
-   fold chevron's five points turned about the 24-unit box's centre; check_pen_parity.mjs runs it beside Learn's */
-var CARET_DOWN_PTS = [[5.2, 8.6], [8.6, 12], [12, 15.2], [15.4, 12], [18.8, 8.6]];
 var CARET_PEN = 3;
 function caretPath(dir) {
-  dir = dir || "down";
-  var f = function (v) { return String(+v.toFixed(2)); };
-  return "M" + CARET_DOWN_PTS.map(function (p) {
-    var dx = p[0] - 12, dy = p[1] - 12;
-    var r = dir === "left" ? [-dy, dx] : dir === "right" ? [dy, -dx] : dir === "up" ? [-dx, -dy] : [dx, dy];
-    return f(r[0] + 12) + " " + f(r[1] + 12);
-  }).join(" ");
+  var P = {
+    down: "M5.2 8.6 L8.6 12 L10.867 14.133 A1.654 1.654 0 0 0 13.133 14.133 L15.4 12 L18.8 8.6",
+    up: "M18.8 15.4 L15.4 12 L13.133 9.867 A1.654 1.654 0 0 0 10.867 9.867 L8.6 12 L5.2 15.4",
+    left: "M15.4 5.2 L12 8.6 L9.867 10.867 A1.654 1.654 0 0 0 9.867 13.133 L12 15.4 L15.4 18.8",
+    right: "M8.6 18.8 L12 15.4 L14.133 13.133 A1.654 1.654 0 0 0 14.133 10.867 L12 8.6 L8.6 5.2"
+  };
+  return P[dir || "down"] || P.down;
 }
 function fx2(v) { return +v.toFixed(2); }
-/* a card's one line: the sketch line's first pass 2.6 at LINE_PEN, 3.9, stepped in lineIn(2.6) = 0.65 each side */
 var CARD_LINE = linePen(SKETCH_PASS.w1);
 function cardStep() { return lineIn(SKETCH_PASS.w1); }
-/* A CARD'S ONE LINE (#1987, round 3): the calm sketch path on the box stepped in by `step` each side (the radius less the
-   step, so the corners stay concentric with the old line's outer ink), drawn at `t`, its stroke at CARD_LINE. Fill and line
-   are the one path. A box that is a pill by its radius draws calmPillLine at PILL_LINE instead */
 function calmCardLine(w, h, radius, seed, step) {
   if (step === undefined) step = cardStep();
   return { d: calmSketchPaths(w - 2 * step, h - 2 * step, Math.max(0, radius - step), seed)[0], t: "translate(" + fx2(step) + " " + fx2(step) + ")" };
 }
-/* THE DRAWN PILL'S ONE LINE: the calm stadium on the box stepped in by `step` each side, drawn at `t` (translate by the
-   step), so its stroke at PILL_LINE keeps the outer ink of the old first pass. Fill and line are the one path */
 function calmPillLine(w, h, seed, cap, step) {
   if (step === undefined) step = pillStep();
   var iw = w - 2 * step, ih = h - 2 * step;
@@ -142,13 +113,8 @@ function calmPillLine(w, h, seed, cap, step) {
   var a = calmPillAmp(Math.max(0, Math.min(c !== undefined && c < ih / 2 ? c : ih / 2, iw / 2)));
   return { d: calmStadium(iw, ih, seed, a, c), t: "translate(" + fx2(step) + " " + fx2(step) + ")" };
 }
-/* Learn's count badge, ported for parity (check_pen_parity.mjs runs it byte for byte) and called by nothing here: ONE
-   line at the badge's own step, BADGE_STEP 0.85. The dashboard's own badge (badge(), below) was a single pass, never the
-   doubled pair, so it takes the pill's step through calmPillLine (#1987) */
 var BADGE_STEP = 0.85;
 function calmBadgeLine(w, h, seed) { return calmPillLine(w, h, seed, undefined, BADGE_STEP); }
-/* ── end of the calm pen ── */
-
 function jitterCircle(r, box, seed, amp) {
   if (amp === undefined) amp = 2;
   var rnd = mulberry(seed), n = Math.max(12, Math.round((2 * Math.PI * r) / 10)), c = box / 2, pts = [];
@@ -161,27 +127,33 @@ function jitterCircle(r, box, seed, amp) {
   }
   return d + " Z";
 }
-
-function wobblePath(pts, seed, amp, close) {
-  if (amp === undefined) amp = 0.7;
-  var rnd = mulberry(seed);
-  var j = pts.map(function (p) { return [p[0] + (rnd() - 0.5) * 2 * amp, p[1] + (rnd() - 0.5) * 2 * amp]; });
-  var d = "M " + j[0][0].toFixed(1) + " " + j[0][1].toFixed(1);
-  for (var i = 1; i < j.length; i++) {
-    var px = j[i - 1][0], py = j[i - 1][1], x = j[i][0], y = j[i][1];
-    d += " Q " + px.toFixed(1) + " " + py.toFixed(1) + " " + ((px + x) / 2).toFixed(1) + " " + ((py + y) / 2).toFixed(1);
+var SVG_NS = "http://www.w3.org/2000/svg";
+function setAttrs(e, attrs) {
+  if (!attrs) return;
+  for (var k in attrs) {
+    var v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "style" || k.slice(0, 2).toLowerCase() === "on" || /^(href|src|srcdoc|action|formaction|xlink:href)$/i.test(k)) {
+      throw new Error("refused attribute: " + k);
+    }
+    if (k === "text") e.textContent = String(v);
+    else if (k === "cls") e.setAttribute("class", v);
+    else e.setAttribute(k, v === true ? "" : String(v));
   }
-  var l = j[j.length - 1];
-  d += " L " + l[0].toFixed(1) + " " + l[1].toFixed(1);
-  return d + (close ? " Z" : "");
 }
-
-function arcPts(cx, cy, rx, ry, a0, a1, n) {
-  var out = [];
-  for (var i = 0; i <= n; i++) { var a = a0 + (a1 - a0) * (i / n); out.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a)]); }
-  return out;
+function S(tag, attrs) {
+  var e = document.createElementNS(SVG_NS, tag);
+  setAttrs(e, attrs);
+  for (var i = 2; i < arguments.length; i++) if (arguments[i]) e.appendChild(arguments[i]);
+  return e;
 }
-
+function put(el, kids) { el.replaceChildren.apply(el, (kids || []).filter(function (k) { return k != null && k !== false; })); }
+function svgBox(vb, kids) {
+  var s = S("svg", { viewBox: vb, "aria-hidden": "true", focusable: "false" });
+  (kids || []).forEach(function (k) { if (k) s.appendChild(k); });
+  return s;
+}
+function mix(color, pct) { return "color-mix(in srgb, " + color + " " + pct + "%, #000000)"; }
 function once(el, render, bind) {
   if (el.redraw) { el.redraw(); return; }
   el.redraw = render;
@@ -189,40 +161,21 @@ function once(el, render, bind) {
   if (window.ResizeObserver) new ResizeObserver(render).observe(el);
   if (bind) bind();
 }
-
+var INKS = { gold: mix("var(--brand-gold)", 80) };
 function sketch(el) {
-  var wrap = el.querySelector(".btn-svg"), seed = +el.dataset.seed, radius = +(el.dataset.radius || 16);
-  var ink = el.dataset.ink || "var(--border-strong)";
+  var wrap = el.querySelector(":scope > .btn-svg"), seed = +el.dataset.seed, radius = +(el.dataset.radius || 16);
+  var ink = INKS[el.dataset.ink] || "var(--border-strong)";
+  if (!wrap) return;
   once(el, function () {
     var w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
-    /* a box that is a pill by its radius (the Refresh pill's r26, the range pick's r22) IS a pill (#1987, as Learn's
-       useSketchOutline): one line at PILL_LINE stepped in from the sketch line's 2.6; a card is one line at CARD_LINE */
-    if (isPillBox(h, radius)) {
-      var ln = calmPillLine(w, h, seed, undefined, pillStep(SKETCH_PASS.w1));
-      wrap.innerHTML = '<svg viewBox="-6 -6 ' + (w + 12) + ' ' + (h + 12) + '" aria-hidden="true" style="' + SVG_STYLE + '">'
-        + '<path d="' + ln.d + '" transform="' + ln.t + '" fill="none" stroke="' + ink + '" stroke-width="' + PILL_LINE + '" stroke-linecap="round" stroke-linejoin="round"/>'
-        + '</svg>';
-      return;
-    }
-    var cl = calmCardLine(w, h, radius, seed);
-    wrap.innerHTML = '<svg viewBox="-6 -6 ' + (w + 12) + ' ' + (h + 12) + '" aria-hidden="true" style="' + SVG_STYLE + '">'
-      + '<path d="' + cl.d + '" transform="' + cl.t + '" fill="none" stroke="' + ink + '" stroke-width="' + CARD_LINE + '" stroke-linecap="round" stroke-linejoin="round"/>'
-      + '</svg>';
+    var ln = isPillBox(h, radius) ? calmPillLine(w, h, seed, undefined, pillStep(SKETCH_PASS.w1)) : calmCardLine(w, h, radius, seed);
+    var sw = isPillBox(h, radius) ? PILL_LINE : CARD_LINE;
+    put(wrap, [svgBox("-6 -6 " + (w + 12) + " " + (h + 12), [S("path", { d: ln.d, transform: ln.t, fill: "none", stroke: ink,
+      "stroke-width": sw, "stroke-linecap": "round", "stroke-linejoin": "round" })])]);
   });
 }
-
-function tube(el) {
-  var seed = +el.dataset.seed, yarn = el.dataset.yarn, pct = +el.dataset.pct, H = 20;
-  var ring = "color-mix(in srgb, " + yarn + " 80%, #000000)";
-  once(el, function () {
-    var w = el.offsetWidth; if (!w) return;
-    var tr = calmPillLine(w, H, seed);
-    var svg = '<svg viewBox="-4 -4 ' + (w + 8) + ' ' + (H + 8) + '" aria-hidden="true">'
-      + '<path d="' + tr.d + '" transform="' + tr.t + '" fill="var(--coin-ghost)" stroke="var(--nav-border)" stroke-width="' + PILL_LINE + '" stroke-linecap="round"/>';
-    if (pct > 0) {
-      var fw = Math.max(H, Math.round((pct / 100) * w)), bar = calmPillLine(fw, H, seed + 1);
-      svg += '<path d="' + bar.d + '" transform="' + bar.t + '" fill="' + yarn + '" stroke="' + ring + '" stroke-width="' + PILL_LINE + '" stroke-linecap="round"/>';
-    }
-    el.innerHTML = svg + '</svg>';
-  });
+function coinFace(seed, fillVar) {
+  var box = 68, r = 26 - ringIn(2.6), face = jitterCircle(r, box, seed, Math.min(1.6, ringAmp(r)));
+  return svgBox("0 0 " + box + " " + box, [S("path", { d: face, fill: fillVar || "var(--tint)" }),
+    S("path", { d: face, fill: "none", stroke: mix(fillVar || "var(--tint)", 78), "stroke-width": ringPen(2.6), "stroke-linecap": "round" })]);
 }
